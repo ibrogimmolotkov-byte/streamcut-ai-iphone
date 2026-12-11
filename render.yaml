@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: streamcut-ai
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: MAX_UPLOAD_MB
+        value: "250"
+      - key: MAX_DOWNLOAD_MINUTES
+        value: "25"
+      - key: JOB_TTL_SECONDS
+        value: "3600"
+      - key: STREAMCUT_WORK_DIR
+        value: /tmp/streamcut_jobs
