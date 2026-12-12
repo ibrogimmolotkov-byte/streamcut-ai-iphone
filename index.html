@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>StreamCut AI — ИИ-монтаж стримов с Twitch и видео</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-base: #090a0f;
+      --bg-card: #12141d;
+      --bg-elevated: #191c29;
+      --accent-purple: #9146ff;
+      --accent-cyan: #00e5ff;
+    }
+    html, body {
+      background-color: var(--bg-base);
+      color: #f3f4f6;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(25, 28, 41, 0.92), rgba(16, 18, 28, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .style-card.active {
+      border-color: #9146ff;
+      background: linear-gradient(135deg, rgba(145, 70, 255, 0.22), rgba(0, 229, 255, 0.08));
+      box-shadow: 0 0 0 1px rgba(145, 70, 255, 0.65), 0 8px 24px -8px rgba(145, 70, 255, 0.45);
+    }
+    .sub-card.active {
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.12);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #9146ff 0%, #6d28d9 55%, #0ea5e9 100%);
+      box-shadow: 0 10px 28px -8px rgba(145, 70, 255, 0.65);
+    }
+    .btn-primary:active { transform: scale(0.985); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl bg-[#090a0f]/85 border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#9146ff] to-[#00e5ff] flex items-center justify-center shrink-0 shadow-lg shadow-purple-500/30">
+          <i data-lucide="scissors" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="truncate">
+          <div class="font-bold text-base tracking-tight flex items-center gap-1.5">
+            <span>StreamCut AI</span>
+            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30">v2.0</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Авто-монтаж Twitch, YouTube и видео</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnServerModal" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium transition">
+          <span id="serverDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="serverLabel" class="hidden sm:inline">Сервер</span>
+          <i data-lucide="settings-2" class="w-3.5 h-3.5 text-slate-300"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto px-4 pt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: Input, AI Settings, 10 Layout Styles, 6 Subtitle Styles -->
+    <section class="lg:col-span-7 space-y-5">
+
+      <!-- Source Input Card -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-5 h-5 text-[#9146ff]"></i>
+            <span>Источник стрима</span>
+          </h1>
+          <div class="inline-flex rounded-xl bg-black/40 p-1 border border-white/10 text-xs font-medium">
+            <button id="tabUrl" type="button" class="px-3 py-1.5 rounded-lg bg-[#9146ff] text-white transition">Twitch / Ссылка</button>
+            <button id="tabFile" type="button" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">Свой файл</button>
+          </div>
+        </div>
+
+        <!-- URL Mode -->
+        <div id="panelUrl" class="space-y-3">
+          <div>
+            <label for="streamUrl" class="block text-xs text-slate-400 mb-1.5">Ссылка на Twitch VOD, Twitch Clip, YouTube или прямой MP4</label>
+            <div class="relative">
+              <input id="streamUrl" type="url" inputmode="url"
+                placeholder="https://www.twitch.tv/videos/... или https://clips.twitch.tv/..."
+                class="w-full rounded-xl bg-black/45 border border-white/15 focus:border-[#9146ff] focus:outline-none px-4 py-3 text-sm text-white placeholder-slate-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="sectionStart" class="block text-[11px] text-slate-400 mb-1">Начало отрезка (опц.)</label>
+              <input id="sectionStart" type="text" placeholder="00:00:00"
+                class="w-full rounded-xl bg-black/40 border border-white/10 focus:border-[#9146ff] focus:outline-none px-3 py-2 text-xs text-white placeholder-slate-500" />
+            </div>
+            <div>
+              <label for="sectionEnd" class="block text-[11px] text-slate-400 mb-1">Конец отрезка (опц.)</label>
+              <input id="sectionEnd" type="text" placeholder="00:25:00"
+                class="w-full rounded-xl bg-black/40 border border-white/10 focus:border-[#9146ff] focus:outline-none px-3 py-2 text-xs text-white placeholder-slate-500" />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            ИИ сам определит формат стрима (игра, фильм, реакция, Just Chatting, подкаст), найдёт веб-камеру, вырежет лучшие моменты и наложит субтитры.
+          </p>
+        </div>
+
+        <!-- File Upload Mode -->
+        <div id="panelFile" class="hidden space-y-3">
+          <label for="videoFileInput" class="block rounded-2xl border-2 border-dashed border-white/15 hover:border-[#9146ff]/70 bg-black/30 p-6 text-center cursor-pointer transition">
+            <input id="videoFileInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/*" class="hidden" />
+            <div class="w-11 h-11 rounded-2xl bg-[#9146ff]/15 text-[#9146ff] mx-auto mb-2.5 flex items-center justify-center">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <div id="fileLabelTitle" class="text-sm font-semibold text-white">Выбрать видео с iPhone или ПК</div>
+            <div id="fileLabelMeta" class="text-xs text-slate-400 mt-1">MP4, MOV, MKV, WebM — сразу откроется в живом предпросмотре справа</div>
+          </label>
+        </div>
+
+        <!-- Quick Auto-Pilot Parameters -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+          <div>
+            <label for="clipCount" class="block text-[11px] text-slate-400 mb-1">Клипов: <strong id="clipCountVal" class="text-white">3</strong></label>
+            <input id="clipCount" type="range" min="1" max="8" value="3" class="w-full accent-[#9146ff]" />
+          </div>
+          <div>
+            <label for="clipDuration" class="block text-[11px] text-slate-400 mb-1">Длина: <strong id="clipDurVal" class="text-white">35 сек</strong></label>
+            <input id="clipDuration" type="range" min="15" max="90" step="5" value="35" class="w-full accent-[#00e5ff]" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="facecamPosition" class="block text-[11px] text-slate-400 mb-1">Позиция веб-камеры</label>
+            <select id="facecamPosition" class="w-full rounded-xl bg-black/50 border border-white/15 px-2.5 py-2 text-xs text-white focus:border-[#9146ff] focus:outline-none">
+              <option value="auto">Автопоиск ИИ (OpenCV)</option>
+              <option value="top_right">Справа сверху</option>
+              <option value="top_left">Слева сверху</option>
+              <option value="bottom_right">Справа снизу</option>
+              <option value="bottom_left">Слева снизу</option>
+              <option value="none">Без веб-камеры</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10 Layout Styles Grid -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="layout-template" class="w-4 h-4 text-[#00e5ff]"></i>
+            <span>Стиль монтажа (10 форматов + Авто ИИ)</span>
+          </h2>
+          <span id="selectedStyleBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/30">Авто ИИ</span>
+        </div>
+        <div id="layoutStylesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- 6 Subtitle Styles Grid -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="subtitles" class="w-4 h-4 text-amber-400"></i>
+            <span>Стиль субтитров</span>
+          </h2>
+          <span class="text-[11px] text-slate-400">Вшиваются в видео (ASS + SRT)</span>
+        </div>
+        <div id="subtitleStylesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Launch Action Button -->
+      <div class="space-y-2">
+        <button id="btnStartJob" type="button" class="btn-primary w-full py-4 px-5 rounded-2xl font-bold text-base text-white flex items-center justify-center gap-2.5 transition">
+          <i data-lucide="wand-2" class="w-5 h-5"></i>
+          <span>Запустить автоматический ИИ-монтаж</span>
+        </button>
+        <p id="serverHintText" class="text-center text-[11px] text-slate-400">
+          Для серверного скачивания Twitch и рендера FFmpeg подключите ваш бесплатный сервер Render в настройках сверху.
+        </p>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Split-Screen Canvas Preview + Job Progress + Rendered Clips -->
+    <section class="lg:col-span-5 space-y-5">
+
+      <!-- Interactive Live Split-Screen Preview -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold flex items-center gap-2">
+            <i data-lucide="smartphone" class="w-4 h-4 text-[#9146ff]"></i>
+            <span>Живой предпросмотр кадра</span>
+          </h2>
+          <div class="flex items-center gap-1.5">
+            <button id="btnPreviewPlay" type="button" class="hidden px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-medium flex items-center gap-1">
+              <i data-lucide="play" class="w-3 h-3"></i>
+              <span id="previewPlayLabel">Пауза</span>
+            </button>
+            <span id="previewResBadge" class="text-[11px] font-mono text-slate-400">1080×1920</span>
+          </div>
+        </div>
+
+        <div class="flex justify-center bg-black/55 rounded-2xl p-3 border border-white/10">
+          <canvas id="previewCanvas" width="360" height="640" class="rounded-xl max-h-[430px] w-auto max-w-full shadow-2xl border border-white/15"></canvas>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span id="previewCaption">Схема: лицо стримера сверху + экран игры/фильма снизу</span>
+          <button id="btnLoadLocalPreview" type="button" class="text-[#00e5ff] hover:underline font-medium">Проверить на своём видео</button>
+        </div>
+      </div>
+
+      <!-- Active Job Progress & Logs -->
+      <div id="jobStatusCard" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="jobSpinner" class="w-2.5 h-2.5 rounded-full bg-[#00e5ff] animate-pulse"></span>
+            <h2 class="text-sm font-bold" id="jobStageTitle">Идёт обработка...</h2>
+          </div>
+          <span id="jobPercent" class="text-xs font-mono font-bold text-[#00e5ff]">0%</span>
+        </div>
+
+        <div class="w-full h-2.5 rounded-full bg-black/60 overflow-hidden border border-white/10">
+          <div id="jobProgressBar" class="h-full bg-gradient-to-r from-[#9146ff] to-[#00e5ff] transition-all duration-500" style="width: 4%"></div>
+        </div>
+
+        <!-- Detected AI Analysis Summary -->
+        <div id="analysisSummaryBox" class="hidden rounded-xl bg-black/40 border border-white/10 p-3 space-y-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="detectedTypeBadge" class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 border border-purple-400/30 font-semibold"></span>
+            <span id="detectedCamBadge" class="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/25"></span>
+            <span id="detectedEngineBadge" class="px-2 py-0.5 rounded-md bg-white/5 text-slate-300 border border-white/10"></span>
+          </div>
+          <p id="detectedSummaryText" class="text-slate-300 leading-relaxed"></p>
+        </div>
+
+        <div id="jobErrorBox" class="hidden rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-200 leading-relaxed"></div>
+
+        <div id="jobLogs" class="max-h-36 overflow-y-auto rounded-xl bg-black/50 border border-white/10 p-2.5 font-mono text-[11px] text-slate-400 space-y-1"></div>
+      </div>
+
+      <!-- Rendered Clips Results -->
+      <div id="resultsCard" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <i data-lucide="film" class="w-4 h-4 text-emerald-400"></i>
+            <span id="resultsHeading">Готовые клипы</span>
+          </h2>
+          <a id="btnDownloadZip" href="#" target="_blank" rel="noopener"
+            class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="archive" class="w-3.5 h-3.5"></i>
+            <span>Скачать ZIP</span>
+          </a>
+        </div>
+        <div id="clipsList" class="space-y-4"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Hidden HTML5 video for real local split-screen Canvas preview -->
+  <video id="localPreviewVideo" playsinline muted loop class="hidden"></video>
+
+  <!-- Server & API Settings Modal -->
+  <div id="serverModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="server" class="w-4 h-4 text-[#00e5ff]"></i>
+          <span>Подключение сервера и ИИ</span>
+        </h3>
+        <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label for="backendUrlInput" class="block text-slate-300 mb-1 font-medium">URL вашего сервера Render (HTTPS)</label>
+          <input id="backendUrlInput" type="url" placeholder="https://streamcut-ai.onrender.com"
+            class="w-full rounded-xl bg-black/50 border border-white/15 focus:border-[#00e5ff] focus:outline-none px-3 py-2.5 text-white placeholder-slate-500" />
+          <p class="text-[11px] text-slate-400 mt-1">Если вы открыли сайт прямо на своём сервере Render — оставьте поле пустым (подключится автоматически).</p>
+        </div>
+
+        <div>
+          <label for="geminiKeyInput" class="block text-slate-300 mb-1 font-medium">Ключ Gemini API (опционально)</label>
+          <input id="geminiKeyInput" type="password" placeholder="AIzaSy... (бесплатно в Google AI Studio)"
+            class="w-full rounded-xl bg-black/50 border border-white/15 focus:border-[#9146ff] focus:outline-none px-3 py-2.5 text-white placeholder-slate-500" />
+          <p class="text-[11px] text-slate-400 mt-1">Если ключ уже задан в Render (<code>GEMINI_API_KEY</code>), здесь вводить не нужно.</p>
+        </div>
+
+        <div id="healthResultBox" class="hidden rounded-xl p-2.5 border text-[11px]"></div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button id="btnTestServer" type="button" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold transition">Проверить связь</button>
+        <button id="btnSaveServer" type="button" class="flex-1 py-2.5 rounded-xl bg-[#9146ff] hover:bg-[#7c3aed] text-xs font-semibold text-white transition">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-[#191c29] border border-white/15 text-xs font-medium text-white shadow-2xl max-w-[92vw] text-center"></div>
+
+  <script>
+    (() => {
+      const LAYOUT_STYLES = [
+        { id: "auto", name: "Автовыбор ИИ", badge: "ИИ сам", aspect: "9:16", w: 1080, h: 1920, desc: "Определит жанр, вебку и лучший стиль" },
+        { id: "split_cam_top", name: "Лицо сверху / Экран снизу", badge: "Топ Twitch", aspect: "9:16", w: 1080, h: 1920, camRatio: 0.40, desc: "40% вебка сверху, 60% игра или фильм" },
+        { id: "split_cam_top_50", name: "Реакция 50/50", badge: "Реакции", aspect: "9:16", w: 1080, h: 1920, camRatio: 0.50, desc: "Ровно пополам: эмоции + видео" },
+        { id: "gamer_hud_neon", name: "Неон Киберспорт", badge: "FPS / Игры", aspect: "9:16", w: 1080, h: 1920, camRatio: 0.36, desc: "Неоновый разделитель + сочный контраст" },
+        { id: "pip_blur_bg", name: "Киноэкран + Фон", badge: "Фильмы", aspect: "9:16", w: 1080, h: 1920, desc: "Полный 16:9 экран + вебка сверху" },
+        { id: "full_gameplay_pip", name: "Геймплей + Мини-вебка", badge: "Экшен", aspect: "9:16", w: 1080, h: 1920, desc: "Максимум игры + компактная вебка PiP" },
+        { id: "just_chatting_zoom", name: "Just Chatting", badge: "Общение", aspect: "9:16", w: 1080, h: 1920, desc: "Крупный план лица 9:16" },
+        { id: "podcast_dual", name: "Два спикера", badge: "Подкаст", aspect: "9:16", w: 1080, h: 1920, desc: "Левый кадр сверху, правый снизу" },
+        { id: "retro_vhs_clip", name: "VHS / Фонк Эдит", badge: "Ретро", aspect: "9:16", w: 1080, h: 1920, camRatio: 0.38, desc: "Виньетка, плёночное зерно и сплит" },
+        { id: "square_feed", name: "Квадрат 1:1", badge: "Telegram", aspect: "1:1", w: 1080, h: 1080, camRatio: 0.42, desc: "1080×1080 для Telegram и VK" },
+        { id: "cinematic_widescreen", name: "YouTube 16:9", badge: "YouTube", aspect: "16:9", w: 1920, h: 1080, desc: "Горизонтальная нарезка с цветокором" }
+      ];
+
+      const SUBTITLE_STYLES = [
+        { id: "auto", name: "Автовыбор ИИ", preview: "АВТО СТИЛЬ", color: "#ffffff", hi: "#00e5ff", stroke: "#000000" },
+        { id: "hormozi_pop", name: "Вирусные Shorts", preview: "ВОТ ЭТО КЛАТЧ!", color: "#ffffff", hi: "#ffe600", stroke: "#000000" },
+        { id: "neon_twitch", name: "Неон Twitch", preview: "ЛУЧШИЙ МОМЕНТ", color: "#ffffff", hi: "#00e5ff", stroke: "#9146ff" },
+        { id: "rage_bold", name: "Хайп / Рейдж", preview: "ЧТО ПРОИСХОДИТ?!", color: "#ffe600", hi: "#ff3b30", stroke: "#000000" },
+        { id: "karaoke_box", name: "Тёмная плашка", preview: "Реакция на финал", color: "#ffffff", hi: "#4ade80", box: "rgba(10,10,16,0.85)" },
+        { id: "cinema_clean", name: "Кино / Минимал", preview: "Смотрим дальше...", color: "#f3f4f6", hi: "#ffffff", stroke: "#000000" },
+        { id: "none", name: "Без субтитров", preview: "— выкл —", color: "#94a3b8", hi: "#94a3b8" }
+      ];
+
+      const state = {
+        mode: "url",
+        selectedStyle: "split_cam_top",
+        selectedSub: "hormozi_pop",
+        facecamPos: "auto",
+        clipCount: 3,
+        clipDuration: 35,
+        file: null,
+        backendUrl: "",
+        geminiKey: "",
+        serverOnline: false,
+        activeJobId: null,
+        pollTimer: null,
+        renderedClipIds: new Set(),
+        hasLocalVideo: false,
+        animFrame: null,
+        wordTick: 0
+      };
+
+      // Safe localStorage wrapper
+      function loadStored(key, fallback = "") {
+        try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+      }
+      function saveStored(key, val) {
+        try { localStorage.setItem(key, val); } catch {}
+      }
+
+      // Detect if running directly on a deployed HTTPS Render/origin backend vs standalone preview
+      function detectDefaultBackend() {
+        const saved = loadStored("streamcut_backend_url", "").trim().replace(/\/+$/, "");
+        if (saved) return saved;
+        const proto = window.location.protocol;
+        const host = window.location.hostname || "";
+        if (proto === "https:" && host && !host.includes("usercontent") && !host.includes("sandbox")) {
+          return window.location.origin;
+        }
+        return "";
+      }
+
+      state.backendUrl = detectDefaultBackend();
+      state.geminiKey = loadStored("streamcut_gemini_key", "");
+
+      // DOM refs
+      const els = {
+        tabUrl: document.getElementById("tabUrl"),
+        tabFile: document.getElementById("tabFile"),
+        panelUrl: document.getElementById("panelUrl"),
+        panelFile: document.getElementById("panelFile"),
+        streamUrl: document.getElementById("streamUrl"),
+        sectionStart: document.getElementById("sectionStart"),
+        sectionEnd: document.getElementById("sectionEnd"),
+        videoFileInput: document.getElementById("videoFileInput"),
+        fileLabelTitle: document.getElementById("fileLabelTitle"),
+        fileLabelMeta: document.getElementById("fileLabelMeta"),
+        clipCount: document.getElementById("clipCount"),
+        clipCountVal: document.getElementById("clipCountVal"),
+        clipDuration: document.getElementById("clipDuration"),
+        clipDurVal: document.getElementById("clipDurVal"),
+        facecamPosition: document.getElementById("facecamPosition"),
+        layoutStylesGrid: document.getElementById("layoutStylesGrid"),
+        subtitleStylesGrid: document.getElementById("subtitleStylesGrid"),
+        selectedStyleBadge: document.getElementById("selectedStyleBadge"),
+        btnStartJob: document.getElementById("btnStartJob"),
+        serverHintText: document.getElementById("serverHintText"),
+        previewCanvas: document.getElementById("previewCanvas"),
+        previewResBadge: document.getElementById("previewResBadge"),
+        previewCaption: document.getElementById("previewCaption"),
+        btnPreviewPlay: document.getElementById("btnPreviewPlay"),
+        previewPlayLabel: document.getElementById("previewPlayLabel"),
+        btnLoadLocalPreview: document.getElementById("btnLoadLocalPreview"),
+        localPreviewVideo: document.getElementById("localPreviewVideo"),
+        jobStatusCard: document.getElementById("jobStatusCard"),
+        jobSpinner: document.getElementById("jobSpinner"),
+        jobStageTitle: document.getElementById("jobStageTitle"),
+        jobPercent: document.getElementById("jobPercent"),
+        jobProgressBar: document.getElementById("jobProgressBar"),
+        analysisSummaryBox: document.getElementById("analysisSummaryBox"),
+        detectedTypeBadge: document.getElementById("detectedTypeBadge"),
+        detectedCamBadge: document.getElementById("detectedCamBadge"),
+        detectedEngineBadge: document.getElementById("detectedEngineBadge"),
+        detectedSummaryText: document.getElementById("detectedSummaryText"),
+        jobErrorBox: document.getElementById("jobErrorBox"),
+        jobLogs: document.getElementById("jobLogs"),
+        resultsCard: document.getElementById("resultsCard"),
+        resultsHeading: document.getElementById("resultsHeading"),
+        btnDownloadZip: document.getElementById("btnDownloadZip"),
+        clipsList: document.getElementById("clipsList"),
+        btnServerModal: document.getElementById("btnServerModal"),
+        serverDot: document.getElementById("serverDot"),
+        serverLabel: document.getElementById("serverLabel"),
+        serverModal: document.getElementById("serverModal"),
+        btnCloseModal: document.getElementById("btnCloseModal"),
+        backendUrlInput: document.getElementById("backendUrlInput"),
+        geminiKeyInput: document.getElementById("geminiKeyInput"),
+        healthResultBox: document.getElementById("healthResultBox"),
+        btnTestServer: document.getElementById("btnTestServer"),
+        btnSaveServer: document.getElementById("btnSaveServer"),
+        toastBox: document.getElementById("toastBox")
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toastBox.textContent = msg;
+        els.toastBox.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toastBox.classList.add("hidden"), 3200);
+      }
+
+      function renderStyleGrids() {
+        els.layoutStylesGrid.innerHTML = LAYOUT_STYLES.map((s) => `
+          <button type="button" data-style="${s.id}"
+            class="style-card text-left rounded-xl p-3 bg-black/35 border border-white/10 hover:border-white/25 transition ${state.selectedStyle === s.id ? "active" : ""}">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 text-slate-200">${s.badge}</span>
+              <span class="text-[10px] font-mono text-slate-400">${s.aspect}</span>
+            </div>
+            <div class="text-xs font-bold text-white leading-snug">${s.name}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">${s.desc}</div>
+          </button>
+        `).join("");
+
+        els.subtitleStylesGrid.innerHTML = SUBTITLE_STYLES.map((s) => `
+          <button type="button" data-sub="${s.id}"
+            class="sub-card text-left rounded-xl p-2.5 bg-black/35 border border-white/10 hover:border-white/25 transition ${state.selectedSub === s.id ? "active" : ""}">
+            <div class="text-[11px] font-bold text-white">${s.name}</div>
+            <div class="mt-1.5 text-[11px] font-extrabold tracking-wide truncate px-1.5 py-0.5 rounded"
+              style="color:${s.hi}; background:${s.box || "rgba(0,0,0,0.45)"}; text-shadow: 0 1px 4px ${s.stroke || "#000"}">
+              ${s.preview}
+            </div>
+          </button>
+        `).join("");
+
+        const activeStyle = LAYOUT_STYLES.find((x) => x.id === state.selectedStyle) || LAYOUT_STYLES[1];
+        els.selectedStyleBadge.textContent = activeStyle.name;
+        els.previewResBadge.textContent = `${activeStyle.w}×${activeStyle.h}`;
+      }
+
+      // Event delegation for style grids
+      els.layoutStylesGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-style]");
+        if (!btn) return;
+        state.selectedStyle = btn.dataset.style;
+        renderStyleGrids();
+      });
+
+      els.subtitleStylesGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-sub]");
+        if (!btn) return;
+        state.selectedSub = btn.dataset.sub;
+        renderStyleGrids();
+      });
+
+      function setMode(mode) {
+        state.mode = mode;
+        const isUrl = mode === "url";
+        els.tabUrl.className = isUrl
+          ? "px-3 py-1.5 rounded-lg bg-[#9146ff] text-white transition"
+          : "px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition";
+        els.tabFile.className = !isUrl
+          ? "px-3 py-1.5 rounded-lg bg-[#9146ff] text-white transition"
+          : "px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition";
+        els.panelUrl.classList.toggle("hidden", !isUrl);
+        els.panelFile.classList.toggle("hidden", isUrl);
+      }
+
+      els.tabUrl.addEventListener("click", () => setMode("url"));
+      els.tabFile.addEventListener("click", () => setMode("file"));
+      els.btnLoadLocalPreview.addEventListener("click", () => {
+        setMode("file");
+        els.videoFileInput.click();
+      });
+
+      els.clipCount.addEventListener("input", () => {
+        state.clipCount = Number(els.clipCount.value);
+        els.clipCountVal.textContent = String(state.clipCount);
+      });
+      els.clipDuration.addEventListener("input", () => {
+        state.clipDuration = Number(els.clipDuration.value);
+        els.clipDurVal.textContent = `${state.clipDuration} сек`;
+      });
+      els.facecamPosition.addEventListener("change", () => {
+        state.facecamPos = els.facecamPosition.value;
+      });
+
+      // Local file selection -> immediate real HTML5 video preview in split-screen Canvas!
+      els.videoFileInput.addEventListener("change", (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        state.file = f;
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
+        els.fileLabelTitle.textContent = f.name;
+        els.fileLabelMeta.textContent = `${mb} МБ — загружено в живой предпросмотр`;
+
+        const objUrl = URL.createObjectURL(f);
+        els.localPreviewVideo.src = objUrl;
+        els.localPreviewVideo.onloadedmetadata = () => {
+          state.hasLocalVideo = true;
+          els.localPreviewVideo.play().catch(() => {});
+          els.btnPreviewPlay.classList.remove("hidden");
+          els.previewPlayLabel.textContent = "Пауза";
+          showToast("Видео открыто в живом предпросмотре — переключайте стили!");
+        };
+      });
+
+      els.btnPreviewPlay.addEventListener("click", () => {
+        if (!state.hasLocalVideo) return;
+        if (els.localPreviewVideo.paused) {
+          els.localPreviewVideo.play().catch(() => {});
+          els.previewPlayLabel.textContent = "Пауза";
+        } else {
+          els.localPreviewVideo.pause();
+          els.previewPlayLabel.textContent = "Играть";
+        }
+      });
+
+      // Live Canvas Preview Renderer (renders either real uploaded video OR rich interactive schematic)
+      const ctx = els.previewCanvas.getContext("2d");
+
+      function getCamCropRect(vw, vh) {
+        const pos = state.facecamPos === "auto" ? "top_right" : state.facecamPos;
+        const cw = vw * 0.28, ch = vh * 0.30;
+        if (pos === "top_left") return { x: vw * 0.01, y: vh * 0.02, w: cw, h: ch };
+        if (pos === "bottom_left") return { x: vw * 0.01, y: vh * 0.68, w: cw, h: ch };
+        if (pos === "bottom_right") return { x: vw * 0.71, y: vh * 0.68, w: cw, h: ch };
+        return { x: vw * 0.71, y: vh * 0.02, w: cw, h: ch };
+      }
+
+      function drawCoverVideo(video, sx, sy, sw, sh, dx, dy, dw, dh) {
+        const srcRatio = sw / Math.max(1, sh);
+        const dstRatio = dw / Math.max(1, dh);
+        let cw = sw, ch = sh, cx = sx, cy = sy;
+        if (srcRatio > dstRatio) {
+          cw = sh * dstRatio;
+          cx = sx + (sw - cw) / 2;
+        } else {
+          ch = sw / dstRatio;
+          cy = sy + (sh - ch) / 2;
+        }
+        ctx.drawImage(video, cx, cy, cw, ch, dx, dy, dw, dh);
+      }
+
+      function drawSchematicCam(x, y, w, h, label) {
+        const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+        grad.addColorStop(0, "#24163d");
+        grad.addColorStop(1, "#12172a");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Stylized streamer silhouette + ring light glow
+        const cx = x + w / 2, cy = y + h * 0.45;
+        const r = Math.min(w, h) * 0.19;
+        ctx.fillStyle = "rgba(145,70,255,0.22)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.arc(cx, cy - r * 0.15, r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + r * 1.35, r * 1.25, r * 0.85, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(x + 10, y + 10, 128, 22);
+        ctx.fillStyle = "#c4b5fd";
+        ctx.font = "bold 10px Inter, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(label || "ВЕБ-КАМЕРА (ЛИЦО)", x + 16, y + 25);
+      }
+
+      function drawSchematicScreen(x, y, w, h, label) {
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, "#0b1e33");
+        grad.addColorStop(0.6, "#102a43");
+        grad.addColorStop(1, "#090f1d");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Grid horizon for game/movie screen feel
+        ctx.strokeStyle = "rgba(0,229,255,0.16)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x, y + (h / 6) * i);
+          ctx.lineTo(x + w, y + (h / 6) * i);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(x + 10, y + 10, 185, 22);
+        ctx.fillStyle = "#67e8f9";
+        ctx.font = "bold 10px Inter, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(label || "ЭКРАН ИГРЫ / ФИЛЬМА / РЕАКЦИИ", x + 16, y + 25);
+      }
+
+      function drawLiveSubtitles(W, H) {
+        const subId = state.selectedSub === "auto" ? "hormozi_pop" : state.selectedSub;
+        if (subId === "none") return;
+        const sub = SUBTITLE_STYLES.find((s) => s.id === subId) || SUBTITLE_STYLES[1];
+        const words = ["ВОТ", "ЭТО", "МОМЕНТ!"];
+        const activeIdx = Math.floor(state.wordTick / 32) % words.length;
+
+        const yPos = W > H ? H - 36 : (W === H ? H - 48 : H * 0.76);
+        ctx.font = `900 ${W > H ? 20 : 22}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+
+        if (sub.box) {
+          ctx.fillStyle = sub.box;
+          ctx.fillRect(W * 0.12, yPos - 26, W * 0.76, 36);
+        }
+
+        let totalW = 0;
+        const widths = words.map((w) => ctx.measureText(w + " ").width);
+        totalW = widths.reduce((a, b) => a + b, 0);
+        let curX = (W - totalW) / 2;
+
+        words.forEach((word, i) => {
+          const wWidth = widths[i];
+          const cx = curX + wWidth / 2;
+          ctx.save();
+          if (i === activeIdx) {
+            ctx.translate(cx, yPos);
+            ctx.scale(1.1, 1.1);
+            ctx.translate(-cx, -yPos);
+          }
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = sub.stroke || "#000000";
+          ctx.strokeText(word, cx, yPos);
+          ctx.fillStyle = i === activeIdx ? sub.hi : sub.color;
+          ctx.fillText(word, cx, yPos);
+          ctx.restore();
+          curX += wWidth;
+        });
+      }
+
+      function renderPreviewLoop() {
+        state.wordTick++;
+        const styleId = state.selectedStyle === "auto" ? "split_cam_top" : state.selectedStyle;
+        const styleObj = LAYOUT_STYLES.find((s) => s.id === styleId) || LAYOUT_STYLES[1];
+
+        // Adjust preview canvas aspect ratio
+        let W = 360, H = 640;
+        if (styleObj.aspect === "1:1") { W = 420; H = 420; }
+        else if (styleObj.aspect === "16:9") { W = 512; H = 288; }
+        if (els.previewCanvas.width !== W || els.previewCanvas.height !== H) {
+          els.previewCanvas.width = W;
+          els.previewCanvas.height = H;
+        }
+
+        ctx.fillStyle = "#08090d";
+        ctx.fillRect(0, 0, W, H);
+
+        const vid = els.localPreviewVideo;
+        const useVid = state.hasLocalVideo && vid.readyState >= 2 && vid.videoWidth > 0;
+        const vw = useVid ? vid.videoWidth : 1280;
+        const vh = useVid ? vid.videoHeight : 720;
+        const cam = getCamCropRect(vw, vh);
+
+        if (["split_cam_top", "split_cam_top_50", "gamer_hud_neon", "retro_vhs_clip", "square_feed"].includes(styleId)) {
+          const ratio = styleObj.camRatio || 0.40;
+          const topH = Math.round(H * ratio);
+          const botH = H - topH;
+
+          if (useVid) {
+            drawCoverVideo(vid, cam.x, cam.y, cam.w, cam.h, 0, 0, W, topH);
+            drawCoverVideo(vid, 0, 0, vw, vh, 0, topH, W, botH);
+          } else {
+            drawSchematicCam(0, 0, W, topH, "ЛИЦО СВЕРХУ");
+            drawSchematicScreen(0, topH, W, botH, "ИГРА / ФИЛЬМ / РЕАКЦИЯ СНИЗУ");
+          }
+          // Divider bar
+          ctx.fillStyle = styleId === "retro_vhs_clip" ? "#ff2a85" : "#9146ff";
+          ctx.fillRect(0, topH - 2, W, 4);
+          if (styleId === "gamer_hud_neon") {
+            ctx.fillStyle = "#00e5ff";
+            ctx.fillRect(0, topH + 2, W, 3);
+          }
+          els.previewCaption.textContent = `${styleObj.name}: вебка ${Math.round(ratio * 100)}% сверху + экран ${Math.round((1 - ratio) * 100)}% снизу`;
+        } else if (styleId === "pip_blur_bg") {
+          if (useVid) {
+            ctx.filter = "blur(10px) brightness(0.55)";
+            drawCoverVideo(vid, 0, 0, vw, vh, 0, 0, W, H);
+            ctx.filter = "none";
+            drawCoverVideo(vid, 0, 0, vw, vh, 0, H * 0.38, W, H * 0.32);
+            drawCoverVideo(vid, cam.x, cam.y, cam.w, cam.h, W * 0.2, H * 0.08, W * 0.6, H * 0.24);
+          } else {
+            ctx.fillStyle = "#111322";
+            ctx.fillRect(0, 0, W, H);
+            drawSchematicCam(W * 0.2, H * 0.08, W * 0.6, H * 0.24, "ВЕБКА СВЕРХУ");
+            drawSchematicScreen(0, H * 0.38, W, H * 0.32, "КИНОЭКРАН 16:9");
+          }
+          ctx.strokeStyle = "#9146ff";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(W * 0.2, H * 0.08, W * 0.6, H * 0.24);
+          els.previewCaption.textContent = "Киноэкран 16:9 без обрезки краёв + вебка сверху на размытом фоне";
+        } else if (styleId === "full_gameplay_pip") {
+          if (useVid) {
+            drawCoverVideo(vid, 0, 0, vw, vh, 0, 0, W, H);
+            drawCoverVideo(vid, cam.x, cam.y, cam.w, cam.h, W * 0.33, 28, W * 0.34, H * 0.14);
+          } else {
+            drawSchematicScreen(0, 0, W, H, "ПОЛНЫЙ ГЕЙМПЛЕЙ 9:16");
+            drawSchematicCam(W * 0.33, 28, W * 0.34, H * 0.14, "МИНИ-ВЕБКА");
+          }
+          ctx.strokeStyle = "#00e5ff";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(W * 0.33, 28, W * 0.34, H * 0.14);
+          els.previewCaption.textContent = "Максимальный геймплей на весь экран + мини-вебка сверху";
+        } else if (styleId === "just_chatting_zoom") {
+          if (useVid) {
+            drawCoverVideo(vid, vw * 0.2, 0, vw * 0.6, vh, 0, 0, W, H);
+          } else {
+            drawSchematicCam(0, 0, W, H, "JUST CHATTING / КРУПНЫЙ ПЛАН");
+          }
+          els.previewCaption.textContent = "Крупный вертикальный кадр по лицу стримера";
+        } else if (styleId === "podcast_dual") {
+          const halfH = Math.round(H / 2);
+          if (useVid) {
+            drawCoverVideo(vid, 0, 0, vw / 2, vh, 0, 0, W, halfH);
+            drawCoverVideo(vid, vw / 2, 0, vw / 2, vh, 0, halfH, W, H - halfH);
+          } else {
+            drawSchematicCam(0, 0, W, halfH, "СПИКЕР 1 (ЛЕВАЯ ЧАСТЬ)");
+            drawSchematicCam(0, halfH, W, H - halfH, "СПИКЕР 2 (ПРАВАЯ ЧАСТЬ)");
+          }
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, halfH - 2, W, 3);
+          els.previewCaption.textContent = "Два спикера друг над другом для совместных стримов и подкастов";
+        } else {
+          if (useVid) {
+            drawCoverVideo(vid, 0, 0, vw, vh, 0, 0, W, H);
+          } else {
+            drawSchematicScreen(0, 0, W, H, "YOUTUBE 16:9 ШИРОКИЙ ФОРМАТ");
+          }
+          els.previewCaption.textContent = "Широкоформатный YouTube-монтаж 16:9 с цветокором и субтитрами";
+        }
+
+        drawLiveSubtitles(W, H);
+        state.animFrame = requestAnimationFrame(renderPreviewLoop);
+      }
+
+      // Backend API helpers
+      function apiBase() {
+        return state.backendUrl.replace(/\/+$/, "");
+      }
+
+      async function checkServerHealth(silent = false) {
+        const base = apiBase();
+        if (!base) {
+          state.serverOnline = false;
+          els.serverDot.className = "w-2 h-2 rounded-full bg-amber-400";
+          els.serverLabel.textContent = "Подключить сервер";
+          return false;
+        }
+        try {
+          const res = await fetch(`${base}/api/health`, { method: "GET" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          state.serverOnline = true;
+          els.serverDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          els.serverLabel.textContent = data.gemini_configured ? "Сервер + ИИ OK" : "Сервер OK";
+          els.serverHintText.textContent = `Подключён сервер: ${base} • FFmpeg: ${data.ffmpeg ? "OK" : "нет"} • yt-dlp: ${data.yt_dlp ? "OK" : "нет"}`;
+          if (!silent) {
+            els.healthResultBox.className = "rounded-xl p-2.5 border border-emerald-500/40 bg-emerald-500/15 text-emerald-200 text-[11px]";
+            els.healthResultBox.textContent = `Связь установлена! FFmpeg: ${data.ffmpeg ? "да" : "нет"}, yt-dlp: ${data.yt_dlp ? "да" : "нет"}, Gemini на сервере: ${data.gemini_configured ? "подключён" : "не задан (можно ввести выше)"}.`;
+            els.healthResultBox.classList.remove("hidden");
+          }
+          return true;
+        } catch (err) {
+          state.serverOnline = false;
+          els.serverDot.className = "w-2 h-2 rounded-full bg-red-400";
+          els.serverLabel.textContent = "Сервер офлайн";
+          if (!silent) {
+            els.healthResultBox.className = "rounded-xl p-2.5 border border-red-500/40 bg-red-500/15 text-red-200 text-[11px]";
+            els.healthResultBox.textContent = `Не удалось подключиться к ${base}/api/health. Убедитесь, что сервис на Render запущен (бесплатный инстанс просыпается 30–50 сек).`;
+            els.healthResultBox.classList.remove("hidden");
+          }
+          return false;
+        }
+      }
+
+      // Modal controls
+      els.btnServerModal.addEventListener("click", () => {
+        els.backendUrlInput.value = state.backendUrl;
+        els.geminiKeyInput.value = state.geminiKey;
+        els.healthResultBox.classList.add("hidden");
+        els.serverModal.classList.remove("hidden");
+      });
+      els.btnCloseModal.addEventListener("click", () => els.serverModal.classList.add("hidden"));
+      els.btnTestServer.addEventListener("click", async () => {
+        const val = els.backendUrlInput.value.trim().replace(/\/+$/, "");
+        if (val && !val.startsWith("https://")) {
+          els.healthResultBox.className = "rounded-xl p-2.5 border border-amber-500/40 bg-amber-500/15 text-amber-200 text-[11px]";
+          els.healthResultBox.textContent = "Укажите HTTPS-адрес вашего сервера Render (например https://streamcut-ai.onrender.com).";
+          els.healthResultBox.classList.remove("hidden");
+          return;
+        }
+        state.backendUrl = val || detectDefaultBackend();
+        await checkServerHealth(false);
+      });
+      els.btnSaveServer.addEventListener("click", async () => {
+        const val = els.backendUrlInput.value.trim().replace(/\/+$/, "");
+        state.backendUrl = val;
+        state.geminiKey = els.geminiKeyInput.value.trim();
+        saveStored("streamcut_backend_url", state.backendUrl);
+        saveStored("streamcut_gemini_key", state.geminiKey);
+        els.serverModal.classList.add("hidden");
+        showToast("Настройки сохранены");
+        await checkServerHealth(true);
+      });
+
+      // Start AI Editing Job on Real Backend
+      async function startJob() {
+        const base = apiBase();
+        if (!base) {
+          els.serverModal.classList.remove("hidden");
+          showToast("Укажите URL вашего сервера Render для запуска ИИ-монтажа");
+          return;
+        }
+
+        els.jobErrorBox.classList.add("hidden");
+        els.resultsCard.classList.add("hidden");
+        els.btnDownloadZip.classList.add("hidden");
+        els.clipsList.innerHTML = "";
+        state.renderedClipIds.clear();
+        els.analysisSummaryBox.classList.add("hidden");
+        els.jobStatusCard.classList.remove("hidden");
+        els.jobStageTitle.textContent = "Отправляем задачу на сервер...";
+        els.jobPercent.textContent = "5%";
+        els.jobProgressBar.style.width = "5%";
+        els.jobLogs.innerHTML = "";
+        els.btnStartJob.disabled = true;
+        els.btnStartJob.classList.add("opacity-60");
+
+        try {
+          let resp;
+          if (state.mode === "url") {
+            const url = els.streamUrl.value.trim();
+            if (!url.startsWith("https://") && !url.startsWith("http://")) {
+              throw new Error("Вставьте корректную ссылку на Twitch VOD, Twitch Clip, YouTube или MP4.");
+            }
+            resp = await fetch(`${base}/api/jobs/url`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                url,
+                style: state.selectedStyle,
+                subtitle_style: state.selectedSub,
+                facecam_position: state.facecamPos,
+                clip_count: state.clipCount,
+                clip_duration: state.clipDuration,
+                language: "ru",
+                section_start: els.sectionStart.value.trim() || null,
+                section_end: els.sectionEnd.value.trim() || null,
+                gemini_api_key: state.geminiKey || null
+              })
+            });
+          } else {
+            if (!state.file) {
+              throw new Error("Сначала выберите видеофайл для загрузки.");
+            }
+            const fd = new FormData();
+            fd.append("file", state.file);
+            fd.append("style", state.selectedStyle);
+            fd.append("subtitle_style", state.selectedSub);
+            fd.append("facecam_position", state.facecamPos);
+            fd.append("clip_count", String(state.clipCount));
+            fd.append("clip_duration", String(state.clipDuration));
+            fd.append("language", "ru");
+            if (state.geminiKey) fd.append("gemini_api_key", state.geminiKey);
+            resp = await fetch(`${base}/api/jobs/upload`, { method: "POST", body: fd });
+          }
+
+          const data = await resp.json();
+          if (!resp.ok) {
+            throw new Error(data.detail || `Ошибка сервера (${resp.status})`);
+          }
+          state.activeJobId = data.job_id;
+          saveStored("streamcut_last_job_id", data.job_id);
+          renderJobUpdate(data);
+          startPolling(data.job_id);
+        } catch (err) {
+          els.jobErrorBox.textContent = err.message || "Ошибка отправки задачи.";
+          els.jobErrorBox.classList.remove("hidden");
+          els.jobStageTitle.textContent = "Ошибка запуска";
+          els.btnStartJob.disabled = false;
+          els.btnStartJob.classList.remove("opacity-60");
+        }
+      }
+
+      function startPolling(jobId) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(async () => {
+          try {
+            const res = await fetch(`${apiBase()}/api/jobs/${jobId}`);
+            if (res.status === 404) {
+              clearInterval(state.pollTimer);
+              saveStored("streamcut_last_job_id", "");
+              els.btnStartJob.disabled = false;
+              els.btnStartJob.classList.remove("opacity-60");
+              return;
+            }
+            if (!res.ok) return;
+            const job = await res.json();
+            renderJobUpdate(job);
+            if (job.status === "completed" || job.status === "failed") {
+              clearInterval(state.pollTimer);
+              els.btnStartJob.disabled = false;
+              els.btnStartJob.classList.remove("opacity-60");
+            }
+          } catch {}
+        }, 2000);
+      }
+
+      function renderJobUpdate(job) {
+        els.jobStageTitle.textContent = job.stage_label || "Обработка...";
+        els.jobPercent.textContent = `${job.progress || 0}%`;
+        els.jobProgressBar.style.width = `${Math.max(4, job.progress || 0)}%`;
+
+        if (job.status === "completed") {
+          els.jobSpinner.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        } else if (job.status === "failed") {
+          els.jobSpinner.className = "w-2.5 h-2.5 rounded-full bg-red-400";
+        } else {
+          els.jobSpinner.className = "w-2.5 h-2.5 rounded-full bg-[#00e5ff] animate-pulse";
+        }
+
+        if (job.logs && job.logs.length) {
+          els.jobLogs.innerHTML = job.logs.map((l) => `<div>${escapeHtml(l)}</div>`).join("");
+          els.jobLogs.scrollTop = els.jobLogs.scrollHeight;
+        }
+
+        if (job.analysis) {
+          els.analysisSummaryBox.classList.remove("hidden");
+          els.detectedTypeBadge.textContent = job.analysis.stream_type_label || "Стрим";
+          els.detectedCamBadge.textContent = job.analysis.has_facecam
+            ? `Вебка: ${job.analysis.facecam_box?.corner || "найдена"}`
+            : "Без вебки";
+          els.detectedEngineBadge.textContent = job.analysis.analysis_engine === "gemini_2.5_flash"
+            ? "Gemini 2.5 Flash"
+            : "OpenCV + Аудио";
+          els.detectedSummaryText.textContent = job.analysis.summary || "";
+        }
+
+        if (job.error) {
+          els.jobErrorBox.textContent = job.error;
+          els.jobErrorBox.classList.remove("hidden");
+        }
+
+        if (job.clips && job.clips.length) {
+          els.resultsCard.classList.remove("hidden");
+          const totalPlanned = job.analysis?.moments?.length || job.clips.length;
+          els.resultsHeading.textContent = job.status === "completed"
+            ? `Готовые клипы (${job.clips.length})`
+            : `Готово ${job.clips.length} из ${totalPlanned} — можно смотреть!`;
+          const base = apiBase();
+          if (job.zip_url) {
+            els.btnDownloadZip.href = `${base}${job.zip_url}`;
+            els.btnDownloadZip.classList.remove("hidden");
+          }
+          // Append only newly rendered clips so playing video never resets during polling!
+          for (const c of job.clips) {
+            if (state.renderedClipIds.has(c.clip_id)) continue;
+            state.renderedClipIds.add(c.clip_id);
+            const card = document.createElement("div");
+            card.className = "rounded-xl bg-black/45 border border-white/10 p-3 space-y-2.5";
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-sm font-bold text-white">#${c.index} ${escapeHtml(c.title)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(c.reason || c.hook || "")}</div>
+                </div>
+                <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-purple-500/25 text-purple-200 border border-purple-400/30">
+                  Вирусность ${c.viral_score}%
+                </span>
+              </div>
+              <video controls playsinline preload="metadata" poster="${c.thumbnail_url ? base + c.thumbnail_url : ""}"
+                src="${base}${c.video_url}" class="w-full max-h-[420px] rounded-xl bg-black"></video>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span class="text-slate-400 font-mono">${c.start}s–${c.end}s • ${c.file_size_mb} МБ</span>
+                <div class="flex items-center gap-2">
+                  ${c.srt_url ? `<a href="${base}${c.srt_url}" download class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 font-medium">SRT</a>` : ""}
+                  <a href="${base}${c.download_url}" download class="px-3 py-1.5 rounded-lg bg-[#9146ff] hover:bg-[#7c3aed] text-white font-semibold">Скачать MP4</a>
+                </div>
+              </div>
+            `;
+            els.clipsList.appendChild(card);
+          }
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      els.btnStartJob.addEventListener("click", startJob);
+
+      // Initialize UI
+      renderStyleGrids();
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+      renderPreviewLoop();
+      async function restoreLastJob() {
+        const savedId = loadStored("streamcut_last_job_id", "").trim();
+        if (!savedId || !apiBase()) return;
+        try {
+          const res = await fetch(`${apiBase()}/api/jobs/${savedId}`);
+          if (!res.ok) {
+            if (res.status === 404) saveStored("streamcut_last_job_id", "");
+            return;
+          }
+          const job = await res.json();
+          state.activeJobId = savedId;
+          els.jobStatusCard.classList.remove("hidden");
+          renderJobUpdate(job);
+          if (job.status !== "completed" && job.status !== "failed") {
+            els.btnStartJob.disabled = true;
+            els.btnStartJob.classList.add("opacity-60");
+            startPolling(savedId);
+          }
+        } catch {}
+      }
+
+      if (state.backendUrl) {
+        checkServerHealth(true).then((ok) => { if (ok) restoreLastJob(); });
+      }
+    })();
+  </script>
+</body>
+</html>
